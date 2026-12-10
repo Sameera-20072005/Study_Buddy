@@ -1,0 +1,1 @@
+"""PDF-grounded image generation."""

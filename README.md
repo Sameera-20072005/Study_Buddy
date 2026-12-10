@@ -40,7 +40,7 @@ python -m pip install torch
 python -m pip install -r requirements.txt
 ```
 
-On macOS/Linux, use `python3.12 -m venv .venv`, activate with `source .venv/bin/activate`, then install PyTorch and requirements. Diffusers and the embedding model download model weights on first use; image generation requires substantial disk space and CPU generation can be slow.
+On macOS/Linux, use `python3.12 -m venv .venv`, activate with `source .venv/bin/activate`, then install PyTorch and requirements. The configured Stable Diffusion model is `runwayml/stable-diffusion-v1-5`. The app uses the local Hugging Face cache by default (`IMAGE_LOCAL_FILES_ONLY=true`) so it works without Hub/DNS access when the weights are already cached. On a connected machine, set `IMAGE_LOCAL_FILES_ONLY=false` to download the model once; CPU image generation can be slow and requires substantial memory and disk space.
 
 ## Ollama setup
 
@@ -57,7 +57,7 @@ The app connects to `http://localhost:11434`. Set `OLLAMA_BASE_URL` if your serv
 
 Copy `.env.example` to `.env` and edit values as needed. `.env` is ignored by Git. To use Gemini, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in the process environment (or your local environment manager). Ollama remains the default and requires no API key.
 
-Settings include `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`, `MIN_SIMILARITY`, `EMBEDDING_MODEL`, `OLLAMA_MODEL`, `IMAGE_MODEL`, `IMAGE_WIDTH`, `IMAGE_HEIGHT`, `IMAGE_STEPS`, and `IMAGE_GUIDANCE_SCALE`.
+Settings include `CHUNK_SIZE`, `CHUNK_OVERLAP`, `TOP_K`, `MIN_SIMILARITY`, `EMBEDDING_MODEL`, `OLLAMA_MODEL`, `IMAGE_MODEL`, `IMAGE_LOCAL_FILES_ONLY`, `IMAGE_WIDTH`, `IMAGE_HEIGHT`, `IMAGE_STEPS`, `IMAGE_GUIDANCE_SCALE`, and `CPU_THREADS` (`0` keeps PyTorch's default thread count).
 
 ## Run
 

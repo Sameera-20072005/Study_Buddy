@@ -12,10 +12,29 @@ def _pipeline():
         raise RuntimeError("Image generation dependencies are missing. Install PyTorch and the project requirements first.") from exc
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float16 if device == "cuda" else torch.float32
-    pipe = StableDiffusionPipeline.from_pretrained(settings.image_model, torch_dtype=dtype, safety_checker=None, requires_safety_checker=False)
+    if device == "cpu" and settings.cpu_threads > 0:
+        torch.set_num_threads(max(1, settings.cpu_threads))
+    try:
+        pipe = StableDiffusionPipeline.from_pretrained(
+            settings.image_model,
+            dtype=dtype,
+            local_files_only=settings.image_local_files_only,
+            safety_checker=None,
+            requires_safety_checker=False,
+        )
+    except Exception as exc:
+        if exc.__class__.__name__ in {"OutOfMemoryError", "MemoryError"}:
+            raise RuntimeError("The image model does not fit in available memory. Close other applications or use a smaller/quantized image model.") from exc
+        if settings.image_local_files_only:
+            raise RuntimeError(
+                f"The Stable Diffusion model '{settings.image_model}' was not found in the local Hugging Face cache. "
+                "This app is set to work offline. To download the model once while internet is available, set "
+                "IMAGE_LOCAL_FILES_ONLY=false in .env, generate an image, then set it back to true."
+            ) from exc
+        raise RuntimeError(f"Could not load '{settings.image_model}' from Hugging Face. Check internet access and the model ID. Details: {exc}") from exc
     pipe = pipe.to(device)
     if device == "cpu":
-        pipe.enable_attention_slicing()
+        pipe.vae.enable_slicing()
     return pipe
 
 def generate_image(prompt: str, output_dir: Path | None = None):
@@ -27,12 +46,14 @@ def generate_image(prompt: str, output_dir: Path | None = None):
         result.save(path)
         return result, path
     except Exception as exc:
-        if exc.__class__.__name__ == "OutOfMemoryError":
+        if exc.__class__.__name__ in {"OutOfMemoryError", "MemoryError"}:
             try:
                 import torch
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
             except ImportError:
                 pass
-            raise RuntimeError("The image model ran out of GPU memory. Reduce image dimensions or inference settings, or run on a machine with more memory.") from exc
+            raise RuntimeError("The image model ran out of memory. Reduce image dimensions and inference steps, close other applications, or use a machine with more memory.") from exc
+        if isinstance(exc, RuntimeError):
+            raise
         raise RuntimeError(f"Image generation failed: {exc}") from exc

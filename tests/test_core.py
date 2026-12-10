@@ -84,6 +84,63 @@ def test_image_generation_saves_image_once(monkeypatch, tmp_path):
     image, path = generator.generate_image("test prompt", tmp_path)
     assert image.size == (8, 8) and path.exists()
 
+def test_diffusion_pipeline_loads_cached_model_without_network(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+    fake_torch = ModuleType("torch")
+    fake_torch.cuda = SimpleNamespace(is_available=lambda: False)
+    fake_torch.float16, fake_torch.float32 = "fp16", "fp32"
+    fake_torch.set_num_threads = lambda count: None
+    calls = {}
+    class FakePipeline:
+        def __init__(self):
+            self.vae = SimpleNamespace(enable_slicing=lambda: calls.update(vae_slicing=True))
+        @classmethod
+        def from_pretrained(cls, model, **kwargs):
+            calls["model"], calls["kwargs"] = model, kwargs
+            return cls()
+        def to(self, device):
+            calls["device"] = device
+            return self
+        def enable_attention_slicing(self): calls["attention_slicing"] = True
+    fake_diffusers = ModuleType("diffusers")
+    fake_diffusers.StableDiffusionPipeline = FakePipeline
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "diffusers", fake_diffusers)
+    monkeypatch.setattr(generator, "settings", SimpleNamespace(image_local_files_only=True, image_model="runwayml/stable-diffusion-v1-5", cpu_threads=0))
+    generator._pipeline.cache_clear()
+    try:
+        generator._pipeline()
+    finally:
+        generator._pipeline.cache_clear()
+    assert calls["model"] == generator.settings.image_model
+    assert calls["kwargs"]["local_files_only"] is True
+    assert calls["kwargs"]["dtype"] == "fp32"
+    assert calls["device"] == "cpu" and calls["vae_slicing"]
+
+def test_missing_offline_model_has_actionable_message(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+    fake_torch = ModuleType("torch")
+    fake_torch.cuda = SimpleNamespace(is_available=lambda: False)
+    fake_torch.float16, fake_torch.float32 = "fp16", "fp32"
+    fake_torch.set_num_threads = lambda count: None
+    class MissingPipeline:
+        @staticmethod
+        def from_pretrained(*args, **kwargs):
+            raise OSError("not cached")
+    fake_diffusers = ModuleType("diffusers")
+    fake_diffusers.StableDiffusionPipeline = MissingPipeline
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "diffusers", fake_diffusers)
+    monkeypatch.setattr(generator, "settings", SimpleNamespace(image_local_files_only=True, image_model="runwayml/stable-diffusion-v1-5", cpu_threads=0))
+    generator._pipeline.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="IMAGE_LOCAL_FILES_ONLY=false"):
+            generator._pipeline()
+    finally:
+        generator._pipeline.cache_clear()
+
 def test_missing_ollama_reports_setup_command(monkeypatch):
     import llm.providers as provider
     class BadClient:

@@ -79,7 +79,8 @@ with image_tab:
                 enhanced = enhance_prompt(idea, matches)
             st.markdown("**Enhanced prompt**")
             st.write(enhanced)
-            with st.spinner("Generating image (first run downloads the model)…"):
+            image_status = "Loading the cached model and generating on CPU…" if settings.image_local_files_only else "Downloading/loading the model and generating on CPU…"
+            with st.spinner(image_status):
                 image, path = generate_image(enhanced)
             st.image(image, caption=f"From {doc['filename']} · pages {', '.join(str(m['page']) for m in matches) or 'no matching passages'}", use_container_width=True)
             st.download_button("Download image", data=path.read_bytes(), file_name=path.name, mime="image/png")

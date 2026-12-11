@@ -1,17 +1,10 @@
-.venv/
+# Python-generated files
 __pycache__/
-*.py[cod]
-.env.example
-.streamlit/secrets.toml
-data/uploads/*
-data/processed/*
-data/embeddings/*
-data/metadata/*
-outputs/generated_images/*
-outputs/reports/*
-!data/uploads/.gitkeep
-!data/processed/.gitkeep
-!data/embeddings/.gitkeep
-!data/metadata/.gitkeep
-!outputs/generated_images/.gitkeep
-!outputs/reports/.gitkeep
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
